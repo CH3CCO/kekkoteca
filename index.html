@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Kekkoteca</title>
+<meta name="claude:search" content="Kekkoteca, una webapp in italiano che pesca a caso un film o una serie TV. Una fila di locandine scorre e si ferma sulla scelta, che si apre a tutto schermo con una breve presentazione. Filtri per tipo, genere, anni e durata, ricerca per titolo simile, nessuna ripetizione, liste da vedere e visti. Aspetto scuro color vino. Random movie picker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#231218">
+<!--LIVE--><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><!--/LIVE-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;500;700&display=swap">
+<style>
+/* Sala buia color vino. Una sola luce: quella del proiettore, sul titolo e sul pulsante. */
+:root{color-scheme:dark;--sala:#231218;--velluto:#371c26;--alto:#4a2833;--bordo:#6b414e;--fondo:#16090e;--ink:#f7ece8;--soft:#d3b3b7;--luce:#d6e8f3;--buio:#1a0d12;--big:"Abril Fatface","Bodoni 72",Didot,Georgia,serif;--tit:"Sofia Sans Extra Condensed","Arial Narrow",Impact,sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--sala);color:var(--ink);font:17px/1.5 "Sofia Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
+a{color:var(--luce)}img{display:block;max-width:100%}
+:focus-visible{outline:3px solid var(--luce);outline-offset:3px}
+h1,h2,h3,p{margin:0}[hidden]{display:none!important}
+.note{color:var(--soft);font-size:15px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#home{min-height:100%;display:flex;flex-direction:column;--w:clamp(150px,min(25vh,44vw),270px)}
+.top{display:flex;justify-content:space-between;align-items:center;height:68px;padding-inline:max(18px,4vw)}
+.logo{font:400 25px/1 var(--big);display:flex;align-items:center;gap:9px}.logo svg{width:23px;height:23px}
+#openList{min-height:44px;font-weight:500}#openList b{color:var(--luce)}
+h1{font:400 clamp(25px,7.2vw,46px)/1.1 var(--big);text-align:center;padding:4px 16px clamp(18px,3.4vh,34px)}
+#strip{position:relative;height:calc(var(--w)*1.5 + 12px);overflow:hidden}
+#track{position:absolute;top:6px;left:50%;display:flex;gap:16px;will-change:transform}
+.pc{flex:none;width:var(--w);height:calc(var(--w)*1.5);border-radius:6px;overflow:hidden;position:relative;background:var(--velluto)}
+.pc img{width:100%;height:100%;object-fit:cover}
+.pc .art{height:100%;display:flex;flex-direction:column;background:var(--f);color:var(--k)}
+.pc .art svg{flex:1;min-height:0;width:100%;display:block}
+.pc .art b{font:400 calc(var(--w)*.108)/1.06 var(--big);padding:7% 8% 9%;overflow-wrap:anywhere}
+#strip::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--sala),#231218b0 calc(50% - var(--w)/2 - 9px),transparent 0 calc(50% + var(--w)/2 + 9px),#231218b0 0,var(--sala))}
+#frame{position:absolute;z-index:2;top:2px;left:50%;width:calc(var(--w) + 8px);height:calc(var(--w)*1.5 + 8px);translate:-50%;border:4px solid var(--luce);border-radius:9px;transition:box-shadow .4s}
+.lit #frame{box-shadow:0 0 90px 12px #d6e8f366}
+#say{text-align:center;min-height:44px;display:grid;place-items:center;padding:8px 16px;color:var(--soft)}
+#say button{color:var(--luce);font-weight:700;min-height:32px}
+.ctrl{width:min(1080px,100% - 32px);margin:6px auto 0;background:var(--velluto);border-radius:12px;padding:12px;display:grid;gap:8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr)}
+.seg button{min-height:46px;border-radius:8px;font-weight:700;color:var(--soft)}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--buio)}
+.flds{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.fld{text-align:left;padding:9px 12px;min-height:58px;border-radius:8px}
+.fld small{display:block;font-size:14px;line-height:1.25;color:var(--soft)}
+.fld b{display:block;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld b::after{content:"";display:inline-block;width:7px;height:7px;border:solid var(--soft);border-width:0 2px 2px 0;rotate:45deg;margin:0 3px 4px 10px}
+.fld.set b{color:var(--luce)}
+.go{min-height:58px;border-radius:9px;background:var(--luce);color:var(--buio);font-weight:700;font-size:20px;width:100%}
+.go:active{transform:scale(.98)}.go:disabled{opacity:.65}
+#also{display:flex;flex-wrap:wrap;justify-content:center;gap:0 26px;padding:10px 16px 6px}
+#also button{min-height:44px;color:var(--luce);font-weight:500;text-decoration:underline 1px var(--bordo);text-underline-offset:5px}
+footer{margin-top:auto;padding:14px 20px 100px;text-align:center}footer img{height:11px;display:inline;margin-right:8px}
+@media(max-width:859px){#goBox{position:fixed;z-index:3;inset:auto 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:var(--sala)}}
+@media(min-width:860px){
+ #home{--w:clamp(170px,31vh,300px)}
+ .ctrl{grid-template-columns:minmax(230px,3fr) minmax(0,7fr) 190px;align-items:center;gap:14px}
+ .flds{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.fld:hover,.seg button:not([aria-pressed=true]):hover{background:var(--alto)}
+ footer{padding-bottom:22px}
+}
+</style>
+<div id="home">
+  <div class="top"><div class="logo"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M2 2h7v22H2z" fill="#f7ece8"/><path d="M9 13 24 2v22z" fill="#d6e8f3"/></svg>Kekkoteca</div><button id="openList">La mia lista <b id="nList"></b></button></div>
+  <h1>Cosa guardiamo stasera?</h1>
+  <div id="strip"><div id="track" aria-hidden="true"></div><button id="frame" aria-label="Apri la scheda del titolo"></button></div>
+  <div id="say" role="status"></div>
+  <div class="ctrl">
+    <div class="seg" id="seg" role="group" aria-label="Film o serie"><button data-t="0">Tutto</button><button data-t="1">Film</button><button data-t="2">Serie</button></div>
+    <div class="flds" id="flds"></div>
+    <div id="goBox"><button class="go" id="go">Pesca</button></div>
+  </div>
+  <div id="also"><button id="b-like"></button><button id="reset" hidden>Azzera i filtri</button></div>
+  <footer class="note" id="foot"></footer>
+</div>
+
+<style>
+dialog{border:0;padding:0;background:var(--velluto);color:var(--ink);width:min(600px,100%);max-width:none;max-height:86%;margin:auto auto 0;border-radius:12px 12px 0 0;overflow-y:auto}
+dialog::backdrop{background:#120709cc}
+#dlg[open]{animation:up .25s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(min-width:700px){#dlg{margin:auto;border-radius:12px}}
+.sheet{padding:20px 20px 24px;display:grid;gap:16px}
+.sheet>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sheet h2{font:400 27px/1.15 var(--big)}h3{font:400 24px/1.15 var(--big)}
+#db{display:grid;gap:14px}
+.x{min-width:44px;min-height:44px;font-weight:700;color:var(--luce)}
+.opts{display:flex;flex-wrap:wrap;gap:9px}
+.opts button{min-height:46px;padding:0 15px;border-radius:8px;background:var(--alto);font-weight:500;display:flex;align-items:center;gap:9px}
+.opts [aria-pressed=true]{background:var(--luce);color:var(--buio);font-weight:700}
+.opts img{width:28px;height:28px;border-radius:6px;margin-left:-6px}
+.inp{width:100%;height:52px;background:var(--sala);border:1.5px solid var(--bordo);border-radius:8px;padding:0 14px}.inp::placeholder{color:var(--soft)}
+.row{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center;width:100%;text-align:left;padding:8px 0}
+.row .pc{--w:44px;border-radius:4px}.row .pc b{display:none}
+.row>span b{display:block;font:700 23px/1.1 var(--tit)}.row>span span{color:var(--soft);font-size:15px}
+.item{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+ol{margin:0;padding-left:22px;display:grid;gap:8px}
+
+#card{width:100%;height:100%;max-height:none;margin:0;border-radius:0;background:var(--sala);overflow:hidden}
+#card::backdrop{background:var(--fondo)}
+.roll{height:100%;overflow-y:auto;padding-bottom:88px}
+.hero{background:var(--f);color:var(--k);display:flex;flex-direction:column}
+.hero>.pic{height:min(46vh,420px);overflow:hidden}.pic>*{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+.hero h2{font:400 clamp(38px,11vw,70px)/.99 var(--big);text-wrap:balance;overflow-wrap:break-word}
+.hero .tx{padding:18px max(20px,5vw) 22px;display:grid;gap:14px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 26px}.facts b{display:block;font:800 29px/1.05 var(--tit)}.facts span{font-size:15px;line-height:1.25}
+#cx{position:absolute;top:12px;right:12px;width:46px;height:46px;border-radius:50%;background:var(--buio);display:grid;place-items:center;z-index:3}#cx svg{width:18px;stroke:currentColor;stroke-width:2.4}
+#info{display:grid;gap:22px;padding:24px max(20px,5vw) 30px;align-content:start}
+.plot{font:400 clamp(23px,6.2vw,32px)/1.25 var(--big);text-wrap:pretty}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two>*{min-height:50px;border-radius:8px;font-weight:700;display:grid;place-items:center;text-align:center;line-height:1.2;padding:4px 8px}
+.two button{border:1.5px solid var(--bordo)}.two [aria-pressed=true]{background:var(--ink);color:var(--buio);border-color:var(--ink)}
+.two a{background:var(--velluto);text-decoration:none}
+.meta{color:var(--soft)}
+.side{display:flex;gap:14px;overflow-x:auto;margin-inline:calc(-1*max(20px,5vw));padding:12px max(20px,5vw) 6px;scroll-snap-type:x proximity;scrollbar-color:var(--bordo) transparent;scrollbar-width:thin}
+.side>*{flex:none;scroll-snap-align:center;text-align:left}
+.side .pc{--w:124px}.who{width:92px;font-size:14px;line-height:1.25}.who img,.who i{width:92px;height:92px;border-radius:50%;object-fit:cover;background:var(--alto);display:block;margin-bottom:8px}.who span{color:var(--soft);display:block}
+.prov{display:flex;flex-wrap:wrap;gap:10px 18px}.prov span{display:flex;align-items:center;gap:10px;font-weight:500}.prov img{width:42px;height:42px;border-radius:9px}
+.foot{position:absolute;inset:auto 0 0;padding:12px max(18px,4vw) calc(14px + env(safe-area-inset-bottom,0px));background:var(--sala);z-index:2}
+#tease{position:absolute;inset:0;width:100%;background:var(--fondo);z-index:5;display:grid;place-items:center;overflow:hidden}
+#tease::before{content:"";position:absolute;inset:0;background:linear-gradient(#d6e8f300,#d6e8f33d 62%,#d6e8f30d);clip-path:polygon(49% 0,51% 0,112% 100%,-12% 100%);transform-origin:50% 0;animation:beam .5s ease-out}
+@keyframes beam{from{transform:scaleX(0);opacity:0}}
+#tease b{grid-area:1/1;position:relative;font:400 clamp(40px,12.5vw,104px)/1.02 var(--big);opacity:0;padding:0 20px;text-align:center;animation:cue var(--d) both}
+#tease b.s{font-size:clamp(28px,8vw,56px)}#tease b:first-of-type{color:var(--luce)}
+@keyframes cue{0%{opacity:0;transform:scale(.93)}22%{opacity:1}78%{opacity:1}100%{opacity:0;transform:scale(1.05)}}
+#card.go1 .pic{animation:iris .8s cubic-bezier(.2,.75,.15,1)}@keyframes iris{from{clip-path:circle(0 at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+#card.go1 .hero h2{animation:rise .6s .2s cubic-bezier(.2,.8,.2,1) both}@keyframes rise{from{transform:translateY(30px);opacity:0}}
+@media(min-width:860px){
+ .roll{padding:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);overflow:hidden}
+ .hero{height:100%}.hero>.pic{flex:1;height:0}.hero .tx{padding:26px 40px 36px}
+ #info{overflow-y:auto;padding:76px 56px 120px;height:100%}.side{margin-inline:-56px;padding-inline:56px}
+ .foot{left:53.5%;padding-inline:56px}
+}
+</style>
+<dialog id="card" aria-labelledby="ct">
+  <button id="cx" aria-label="Chiudi la scheda"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="m3 3 12 12M15 3 3 15"/></svg></button>
+  <button id="tease" aria-label="Salta l’apertura" hidden></button>
+  <div class="roll" id="roll"><div class="hero" id="hero"></div><div id="info"></div></div>
+  <div class="foot"><button class="go" id="again">Pescane un altro</button></div>
+</dialog>
+<dialog id="dlg" aria-labelledby="dt"><div class="sheet"><div><h2 id="dt"></h2><button class="x" id="dx">Fatto</button></div><div id="db"></div></div></dialog>
+
+<script>
+{
+const DEMO_ONLY=false;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const cap=x=>x?x[0].toUpperCase()+x.slice(1):'';
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+/* ---------- catalogo dimostrativo (usato solo senza chiave TMDB) ---------- */
+const RAW=`Inception||2010|f|S,A,T|148|Christopher Nolan|mente,rapina,sogno|Un ladro entra nei sogni altrui per rubare segreti. Stavolta deve lasciarne uno.
+Interstellar||2014|f|S,D,V|169|Christopher Nolan|spazio,tempo,famiglia|Con la Terra allo stremo, un ex pilota attraversa un varco cosmico e rischia di perdere gli anni dei suoi figli.
+Memento||2000|f|T|113|Christopher Nolan|mente,vendetta,indagine|Un uomo che non trattiene ricordi nuovi cerca un assassino affidandosi a polaroid e tatuaggi.
+The Prestige||2006|f|D,T|130|Christopher Nolan|ossessione,rivalità,storia|Due illusionisti nella Londra vittoriana si distruggono la vita per un numero di magia.
+Arrival||2016|f|S,D|116|Denis Villeneuve|alieni,tempo,linguaggio|Una linguista deve capire cosa vogliono dodici astronavi prima che qualcuno spari.
+Blade Runner|| 1982|f|S,T|117|Ridley Scott|androidi,indagine,distopia|Nella Los Angeles sotto la pioggia, un poliziotto dà la caccia ad androidi che vogliono solo più tempo.
+Alien||1979|f|H,S|117|Ridley Scott|spazio,alieni,sopravvivenza|L'equipaggio di un cargo risponde a un segnale e riparte con un passeggero di troppo.
+Matrix|The Matrix|1999|f|S,A|136|Lana e Lilly Wachowski|distopia,mente,ribellione|Un programmatore scopre che il mondo in cui vive è una simulazione.
+2001: Odissea nello spazio|2001: A Space Odyssey|1968|f|S|149|Stanley Kubrick|spazio,macchine,mistero|Un monolite, un viaggio verso Giove e un computer di bordo che non ammette errori.
+Shining|The Shining|1980|f|H|144|Stanley Kubrick|isolamento,mente,famiglia|Uno scrittore fa da custode a un albergo chiuso per l'inverno. L'albergo ha altri piani.
+Ex Machina||2014|f|S,T|108|Alex Garland|androidi,isolamento,mente|Un programmatore deve stabilire se un robot è cosciente. Il robot sta valutando lui.
+Her||2013|f|R,S|126|Spike Jonze|solitudine,macchine,amore|Un uomo solo si innamora della voce del suo sistema operativo.
+Se mi lasci ti cancello|Eternal Sunshine of the Spotless Mind|2004|f|R,S,D|108|Michel Gondry|amore,mente,memoria|Due ex si fanno cancellare a vicenda dalla memoria, poi lui ci ripensa a metà strada.
+The Truman Show||1998|f|C,D|103|Peter Weir|realtà,ribellione,solitudine|Un uomo tranquillo comincia a sospettare che tutta la sua vita sia un programma TV.
+Ritorno al futuro|Back to the Future|1985|f|V,S,C|116|Robert Zemeckis|tempo,famiglia,amicizia|Un ragazzo finisce nel 1955 e deve far innamorare i suoi genitori per poter esistere.
+Jurassic Park||1993|f|V,S|127|Steven Spielberg|sopravvivenza,scienza,natura|Un parco con dinosauri veri, una tempesta e i recinti senza corrente.
+Lo squalo|Jaws|1975|f|T,V|124|Steven Spielberg|natura,sopravvivenza,mare|Un capo della polizia che odia l'acqua deve affrontare quello che ci nuota dentro.
+I predatori dell'arca perduta|Raiders of the Lost Ark|1981|f|V,A|115|Steven Spielberg|tesoro,viaggio,storia|Un archeologo con la frusta contende ai nazisti una reliquia da non aprire.
+Prova a prendermi|Catch Me If You Can|2002|f|G,C,D|141|Steven Spielberg|truffa,inseguimento,famiglia|Un ragazzo si finge pilota, medico e avvocato. Un agente dell'FBI gli sta dietro.
+Pulp Fiction||1994|f|G,D|154|Quentin Tarantino|criminali,destino,ironia|Due sicari, un pugile e una valigetta si incrociano nella stessa Los Angeles.
+Le iene|Reservoir Dogs|1992|f|G,T|99|Quentin Tarantino|rapina,tradimento,criminali|Dopo un colpo finito male, i rapinatori cercano la spia chiusi in un magazzino.
+Bastardi senza gloria|Inglourious Basterds|2009|f|A,D|153|Quentin Tarantino|guerra,vendetta,ironia|Nella Francia occupata, due piani di vendetta puntano sulla stessa sala cinematografica.
+Il padrino|The Godfather|1972|f|G,D|175|Francis Ford Coppola|mafia,famiglia,potere|Il figlio che voleva restarne fuori diventa l'erede perfetto della famiglia.
+Apocalypse Now||1979|f|D|147|Francis Ford Coppola|guerra,viaggio,mente|Un capitano risale un fiume in Vietnam per eliminare un colonnello fuori controllo.
+Quei bravi ragazzi|Goodfellas|1990|f|G,D|145|Martin Scorsese|mafia,ascesa,tradimento|Trent'anni nella malavita, dal fascino dei primi giorni alla paranoia degli ultimi.
+Taxi Driver||1976|f|D,G|114|Martin Scorsese|solitudine,ossessione,città|Un tassista insonne guarda New York di notte e decide di ripulirla.
+Shutter Island||2010|f|T,D|138|Martin Scorsese|mente,indagine,isolamento|Un agente cerca una paziente scomparsa in un manicomio su un'isola.
+Seven|Se7en|1995|f|T,G|127|David Fincher|indagine,assassino,città|Due detective seguono un omicida che uccide secondo i peccati capitali.
+Fight Club||1999|f|D,T|139|David Fincher|mente,ribellione,solitudine|Un impiegato insonne e un venditore di sapone fondano un club con regole precise.
+Zodiac||2007|f|G,T|157|David Fincher|indagine,ossessione,assassino|Un vignettista si consuma dietro al caso irrisolto di un killer che scrive ai giornali.
+The Social Network||2010|f|D|120|David Fincher|ascesa,tradimento,tecnologia|Un'idea nata in un dormitorio vale miliardi e costa tutte le amicizie.
+Il silenzio degli innocenti|The Silence of the Lambs|1991|f|T,G|118|Jonathan Demme|indagine,assassino,mente|Una recluta dell'FBI chiede aiuto a un detenuto brillante per fermarne un altro.
+Parasite|Gisaengchung|2019|f|T,C,D|132|Bong Joon-ho|famiglia,classe,truffa|Una famiglia senza lavoro si infiltra, uno alla volta, nella villa di una ricca.
+Memorie di un assassino|Sarin-ui chueok|2003|f|G,T|131|Bong Joon-ho|indagine,assassino,provincia|Nella Corea rurale degli anni Ottanta, due poliziotti opposti inseguono lo stesso fantasma.
+Oldboy|Oldeuboi|2003|f|T,A|120|Park Chan-wook|vendetta,isolamento,mistero|Rinchiuso per quindici anni senza sapere perché, viene liberato e ha cinque giorni per scoprirlo.
+La città incantata|Sen to Chihiro no kamikakushi|2001|f|N,F,V|125|Hayao Miyazaki|crescita,spiriti,lavoro|Una bambina lavora in un bagno termale per spiriti per salvare i genitori.
+Il castello errante di Howl|Howl no ugoku shiro|2004|f|N,F,R|119|Hayao Miyazaki|magia,guerra,amore|Una giovane cappellaia trasformata in anziana trova casa nel castello di un mago.
+Principessa Mononoke|Mononoke-hime|1997|f|N,F,V|134|Hayao Miyazaki|natura,guerra,spiriti|Un principe maledetto finisce in mezzo alla guerra tra una foresta e una fonderia.
+Your Name.|Kimi no na wa.|2016|f|N,R,F|106|Makoto Shinkai|amore,tempo,destino|Due ragazzi che non si conoscono si svegliano ogni tanto uno nel corpo dell'altra.
+Akira||1988|f|N,S|124|Katsuhiro Otomo|distopia,ribellione,potere|Nella Tokyo ricostruita, un ragazzo di una banda di motociclisti riceve un potere ingestibile.
+Spider-Man: Un nuovo universo|Spider-Man: Into the Spider-Verse|2018|f|N,A,V|117|Persichetti, Ramsey, Rothman|crescita,supereroi,famiglia|Un ragazzo di Brooklyn impara il mestiere da altri come lui, arrivati da altri mondi.
+WALL·E||2008|f|N,S,R|98|Andrew Stanton|macchine,solitudine,spazio|L'ultimo robot spazzino sulla Terra si innamora e la segue fino alle stelle.
+Ratatouille||2007|f|N,C|111|Brad Bird|cucina,amicizia,ambizione|Un topo con un palato fuori dal comune cucina di nascosto in un ristorante di Parigi.
+Up||2009|f|N,V,C|96|Pete Docter|viaggio,amicizia,lutto|Un vedovo lega migliaia di palloncini alla casa e parte. A bordo c'è un boy scout.
+Inside Out||2015|f|N,C|95|Pete Docter|mente,crescita,famiglia|Dentro la testa di una ragazzina, Gioia e Tristezza si perdono e devono tornare indietro.
+Il gigante di ferro|The Iron Giant|1999|f|N,S,V|86|Brad Bird|macchine,amicizia,crescita|Un bambino nasconde un robot enorme mentre l'esercito lo cerca.
+La La Land||2016|f|R,D,C|128|Damien Chazelle|musica,amore,ambizione|Un pianista jazz e un'attrice si innamorano mentre inseguono carriere che li separano.
+Whiplash||2014|f|D|106|Damien Chazelle|musica,ossessione,ambizione|Un batterista e l'insegnante peggiore, o migliore, che potesse capitargli.
+Prima dell'alba|Before Sunrise|1995|f|R,D|101|Richard Linklater|amore,viaggio,città|Due sconosciuti scendono da un treno a Vienna e hanno una notte per parlare.
+In the Mood for Love|Faa yeung nin wa|2000|f|R,D|98|Wong Kar-wai|amore,solitudine,città|Due vicini di casa scoprono che i rispettivi coniugi hanno una relazione.
+Il favoloso mondo di Amélie|Le Fabuleux Destin d'Amélie Poulain|2001|f|R,C|122|Jean-Pierre Jeunet|solitudine,amore,città|Una cameriera di Montmartre aggiusta in segreto la vita degli altri, meno la sua.
+Grand Budapest Hotel|The Grand Budapest Hotel|2014|f|C,V|99|Wes Anderson|amicizia,storia,inseguimento|Un concierge impeccabile e il suo garzone in fuga con un quadro ereditato.
+Il grande Lebowski|The Big Lebowski|1998|f|C,G|117|Joel ed Ethan Coen|equivoco,amicizia,ironia|Scambiato per un milionario, un giocatore di bowling vuole solo riavere il suo tappeto.
+Non è un paese per vecchi|No Country for Old Men|2007|f|T,G|122|Joel ed Ethan Coen|inseguimento,destino,provincia|Un uomo trova due milioni nel deserto. Qualcuno molto paziente viene a riprenderli.
+Fargo||1996|f|G,C|98|Joel ed Ethan Coen|criminali,provincia,ironia|Un finto rapimento va storto nella neve, e una poliziotta incinta rimette insieme i pezzi.
+Little Miss Sunshine||2006|f|C,D|101|Jonathan Dayton, Valerie Faris|viaggio,famiglia,ambizione|Una famiglia a pezzi attraversa l'America su un furgone per un concorso di bellezza.
+Quasi amici|Intouchables|2011|f|C,D|112|Olivier Nakache, Éric Toledano|amicizia,classe,rinascita|Un aristocratico tetraplegico assume come assistente l'uomo meno adatto sulla carta.
+Ricomincio da capo|Groundhog Day|1993|f|C,F,R|101|Harold Ramis|tempo,amore,rinascita|Un meteorologo scontroso rivive lo stesso giorno finché non impara a usarlo.
+Cena con delitto|Knives Out|2019|f|G,C|130|Rian Johnson|indagine,famiglia,classe|Un romanziere muore la sera del suo compleanno. Tutti i parenti avevano un motivo.
+Hot Fuzz||2007|f|C,A|121|Edgar Wright|indagine,provincia,amicizia|Un poliziotto troppo bravo viene trasferito in un paesino troppo tranquillo.
+L'alba dei morti dementi|Shaun of the Dead|2004|f|C,H|99|Edgar Wright|zombi,amicizia,sopravvivenza|Un commesso senza ambizioni affronta gli zombi con un piano che prevede il pub.
+Get Out||2017|f|H,T|104|Jordan Peele|famiglia,mente,classe|Un fotografo va a conoscere i genitori della fidanzata. Sono gentili in modo strano.
+Hereditary|Hereditary|2018|f|H,D|127|Ari Aster|famiglia,lutto,spiriti|Dopo la morte della nonna, una famiglia scopre che cosa ha davvero ereditato.
+La cosa|The Thing|1982|f|H,S|109|John Carpenter|isolamento,alieni,tradimento|In una base antartica c'è un organismo che può imitare chiunque di loro.
+The Others||2001|f|H,T|104|Alejandro Amenábar|spiriti,famiglia,isolamento|Una madre tiene i figli al buio in una grande casa. Qualcuno apre le tende.
+It Follows||2014|f|H|100|David Robert Mitchell|crescita,inseguimento,provincia|Qualcosa cammina verso di lei. Non corre mai e non si ferma mai.
+Psyco|Psycho|1960|f|H,T|109|Alfred Hitchcock|assassino,mente,mistero|Una donna in fuga con del denaro rubato si ferma in un motel quasi vuoto.
+La finestra sul cortile|Rear Window|1954|f|T|112|Alfred Hitchcock|ossessione,indagine,città|Un fotografo con la gamba ingessata osserva i vicini e crede di aver visto un delitto.
+La parola ai giurati|12 Angry Men|1957|f|D,G|96|Sidney Lumet|giustizia,isolamento,verità|Undici giurati sono pronti a condannare. Il dodicesimo vuole prima parlarne.
+Mad Max: Fury Road||2015|f|A,V,S|120|George Miller|distopia,inseguimento,ribellione|Una fuga nel deserto a tutta velocità. Poi bisogna tornare indietro.
+Die Hard: Trappola di cristallo|Die Hard|1988|f|A,T|132|John McTiernan|rapina,sopravvivenza,isolamento|Un poliziotto scalzo, un grattacielo in ostaggio e una pessima vigilia di Natale.
+John Wick||2014|f|A,T|101|Chad Stahelski|vendetta,criminali,lutto|Hanno rubato l'auto e ucciso il cane dell'uomo sbagliato.
+Heat: La sfida|Heat|1995|f|G,A|170|Michael Mann|rapina,ossessione,rivalità|Un rapinatore metodico e il detective che lo insegue si somigliano troppo.
+Il gladiatore|Gladiator|2000|f|A,D|155|Ridley Scott|vendetta,storia,potere|Un generale tradito torna a Roma da schiavo, passando per l'arena.
+Il Signore degli Anelli: La Compagnia dell'Anello|The Lord of the Rings: The Fellowship of the Ring|2001|f|F,V|178|Peter Jackson|viaggio,amicizia,magia|Un hobbit eredita un anello e la responsabilità di andare a distruggerlo.
+Il labirinto del fauno|El laberinto del fauno|2006|f|F,D|118|Guillermo del Toro|guerra,magia,crescita|Nella Spagna del 1944, una bambina riceve tre prove da una creatura del bosco.
+La storia fantastica|The Princess Bride|1987|f|F,C,V|98|Rob Reiner|amore,vendetta,ironia|Un nonno legge al nipote una fiaba con duelli, giganti e vero amore.
+C'era una volta il West|C'era una volta il West|1968|f|V,D|165|Sergio Leone|vendetta,destino,storia|Un uomo con l'armonica, una vedova e un killer si contendono un pezzo di deserto.
+Il buono, il brutto, il cattivo||1966|f|V|161|Sergio Leone|tesoro,rivalità,guerra|Tre uomini, un cimitero e duecentomila dollari da non dividere.
+La vita è bella||1997|f|D,C|116|Roberto Benigni|guerra,famiglia,amore|Un padre convince il figlio che il lager è un gioco a punti.
+Nuovo Cinema Paradiso||1988|f|D,R|124|Giuseppe Tornatore|cinema,crescita,amicizia|Un regista torna in Sicilia e ripensa al proiezionista che gli insegnò tutto.
+Perfetti sconosciuti||2016|f|C,D|97|Paolo Genovese|amicizia,tradimento,verità|A cena tra amici, tutti i telefoni sul tavolo e ogni messaggio letto ad alta voce.
+La grande bellezza||2013|f|D|141|Paolo Sorrentino|città,solitudine,memoria|Uno scrittore di un solo romanzo attraversa le notti di Roma cercando un motivo per il secondo.
+Lo chiamavano Jeeg Robot||2015|f|A,G,F|118|Gabriele Mainetti|supereroi,città,criminali|Un ladruncolo di Tor Bella Monaca diventa fortissimo e lo usa per rubare un bancomat.
+I soliti ignoti||1958|f|C,G|106|Mario Monicelli|rapina,amicizia,città|Una banda di dilettanti prepara il colpo perfetto. Manca solo la bravura.
+Breaking Bad||2008|s|G,D,T|5|Vince Gilligan|criminali,ascesa,famiglia|Un professore di chimica malato inizia a produrre metanfetamina. Scopre di essere bravo.
+Better Call Saul||2015|s|G,D|6|Vince Gilligan, Peter Gould|truffa,ascesa,giustizia|Come un avvocato con buone intenzioni diventa quello da chiamare quando si è colpevoli.
+Dark||2017|s|S,T,D|3|Baran bo Odar, Jantje Friese|tempo,famiglia,provincia|La scomparsa di un bambino lega quattro famiglie e più epoche della stessa cittadina.
+Chernobyl||2019|s|D|1|Craig Mazin|storia,verità,scienza|Le ore, i mesi e le bugie dopo l'esplosione del reattore numero quattro.
+Fleabag||2016|s|C,D|2|Phoebe Waller-Bridge|lutto,amore,famiglia|Una donna a Londra racconta tutto a chi guarda, tranne la cosa che conta.
+The Office|The Office (US)|2005|s|C|9|Greg Daniels|lavoro,amicizia,amore|La vita quotidiana in un'azienda di carta con il capo più imbarazzante d'America.
+The Good Place||2016|s|C,F|4|Michael Schur|destino,amicizia,rinascita|Una donna finisce per errore nell'aldilà dei buoni e prova a meritarselo.
+Schitt's Creek||2015|s|C|6|Dan ed Eugene Levy|famiglia,provincia,rinascita|Una famiglia ricchissima perde tutto tranne il paesino comprato per scherzo.
+Boris||2007|s|C|4|Ciarrapico, Torre, Vendruscolo|lavoro,ironia,cinema|Dietro le quinte di una fiction italiana girata senza alcuna ambizione.
+Gomorra: La serie||2014|s|G,D,T|5|da un'idea di Roberto Saviano|mafia,potere,tradimento|A Secondigliano, l'erede di un clan e il suo uomo migliore si giocano tutto.
+Strappare lungo i bordi||2021|s|N,C,D|1|Zerocalcare|crescita,amicizia,lutto|Un viaggio in treno con gli amici e un armadillo che fa da coscienza.
+I Soprano|The Sopranos|1999|s|G,D|6|David Chase|mafia,famiglia,mente|Un boss del New Jersey ha attacchi di panico e comincia ad andare in terapia.
+The Wire||2002|s|G,D|5|David Simon|indagine,città,potere|Baltimora vista da chi spaccia, chi indaga, chi insegna e chi governa.
+Mindhunter||2017|s|G,T|2|Joe Penhall|indagine,assassino,mente|Due agenti dell'FBI intervistano i serial killer per capire come ragionano.
+Sherlock||2010|s|G,T|4|Steven Moffat, Mark Gatiss|indagine,amicizia,città|Holmes e Watson nella Londra di oggi, con smartphone e gli stessi difetti.
+Twin Peaks||1990|s|G,H,D|3|David Lynch, Mark Frost|indagine,provincia,mistero|Un agente dell'FBI indaga su una ragazza uccisa e si innamora del posto, e delle torte.
+Lost||2004|s|V,S,D|6|J. J. Abrams, Damon Lindelof|sopravvivenza,mistero,destino|I superstiti di un disastro aereo capiscono che l'isola non è deserta.
+The Leftovers|The Leftovers|2014|s|D,F|3|Damon Lindelof, Tom Perrotta|lutto,mistero,famiglia|Il due per cento dell'umanità è sparito nel nulla. La storia è di chi è rimasto.
+Watchmen||2019|s|A,S,D|1|Damon Lindelof|supereroi,storia,mistero|In un'America alternativa i poliziotti portano la maschera, e una di loro trova un cadavere.
+Stranger Things||2016|s|S,H,V|5|Matt e Ross Duffer|amicizia,provincia,crescita|Un ragazzino scompare e i suoi amici trovano una bambina con i poteri.
+Peaky Blinders||2013|s|G,D|6|Steven Knight|ascesa,famiglia,storia|Dopo la Grande Guerra, una famiglia di allibratori vuole Birmingham. Poi il resto.
+Succession||2018|s|D,C|4|Jesse Armstrong|famiglia,potere,tradimento|Quattro figli si contendono un impero dei media che il padre non intende lasciare.
+Mad Men||2007|s|D|7|Matthew Weiner|lavoro,ambizione,storia|Un pubblicitario degli anni Sessanta vende a tutti una felicità che non ha.
+Mr. Robot||2015|s|T,D|4|Sam Esmail|tecnologia,mente,ribellione|Un hacker con molta ansia viene reclutato per cancellare i debiti del mondo.
+Band of Brothers||2001|s|D,A|1|Tom Hanks, Steven Spielberg|guerra,amicizia,storia|Una compagnia di paracadutisti, dall'addestramento alla fine della guerra.
+La regina degli scacchi|The Queen's Gambit|2020|s|D|1|Scott Frank, Allan Scott|ambizione,solitudine,crescita|Un'orfana prodigio scala il mondo degli scacchi con qualche dipendenza di troppo.
+Hill House|The Haunting of Hill House|2018|s|H,D|1|Mike Flanagan|famiglia,spiriti,lutto|Cinque fratelli adulti fanno ancora i conti con la casa in cui sono cresciuti.
+Midnight Mass||2021|s|H,D|1|Mike Flanagan|isolamento,fede,mistero|Un nuovo prete arriva su un'isola quasi abbandonata, e con lui i miracoli.
+Arcane||2021|s|N,F,A|2|Christian Linke, Alex Yee|famiglia,classe,tecnologia|Due sorelle finiscono ai lati opposti di una città divisa in due.
+Cowboy Bebop|Kaubōi Bibappu|1998|s|N,S,A|1|Shinichirō Watanabe|spazio,solitudine,musica|Cacciatori di taglie al verde vagano nello spazio con il jazz in sottofondo.
+Death Note|Desu nōto|2006|s|N,T,F|1|Tetsurō Araki|potere,indagine,giustizia|Uno studente trova un quaderno che uccide chi ci viene scritto.
+BoJack Horseman||2014|s|N,C,D|6|Raphael Bob-Waksberg|solitudine,cinema,ironia|Un cavallo, ex stella della TV, prova a diventare una persona migliore.
+Avatar: La leggenda di Aang|Avatar: The Last Airbender|2005|s|N,F,V|3|Michael DiMartino, Bryan Konietzko|crescita,viaggio,guerra|Un ragazzino rimasto cent'anni nel ghiaccio deve imparare quattro elementi e fermare una guerra.
+Andor||2022|s|S,T|2|Tony Gilroy|ribellione,spazio,potere|Come un ladro qualunque diventa l'uomo di cui una rivoluzione ha bisogno.
+The Expanse||2015|s|S,D|6|Mark Fergus, Hawk Ostby|spazio,potere,mistero|Terra, Marte e la Cintura sono a un passo dalla guerra. Qualcuno spinge.
+Battlestar Galactica||2004|s|S,D|4|Ronald D. Moore|spazio,macchine,sopravvivenza|Gli ultimi cinquantamila umani in fuga da macchine che hanno il loro stesso aspetto.
+Firefly||2002|s|S,V|1|Joss Whedon|spazio,criminali,amicizia|Una nave da carico, lavori poco puliti e due passeggeri che il governo rivuole.
+Station Eleven||2021|s|S,D|1|Patrick Somerville|sopravvivenza,memoria,rinascita|Vent'anni dopo la fine del mondo, una compagnia gira recitando Shakespeare.
+Normal People||2020|s|R,D|1|da Sally Rooney|amore,crescita,classe|Due ragazzi irlandesi si prendono e si perdono dal liceo all'università.
+Sharp Objects||2018|s|T,D|1|Marti Noxon|indagine,famiglia,provincia|Una giornalista torna nel paese natale per un delitto, e da sua madre.
+Narcos||2015|s|G,D|3|Brancato, Bernard, Miro|criminali,storia,inseguimento|L'ascesa di Pablo Escobar e gli agenti che provano a fermarla.
+Black Sails||2014|s|V,A|4|Jonathan E. Steinberg, Robert Levine|tesoro,mare,ribellione|I pirati di Nassau vent'anni prima dell'Isola del tesoro.
+Il Trono di Spade|Game of Thrones|2011|s|F,D,A|8|David Benioff, D. B. Weiss|potere,famiglia,guerra|Le grandi casate si contendono una corona mentre a nord arriva qualcosa di peggio.`;
+const DEMO=RAW.split('\n').map((r,i)=>{const p=r.split('|');return{id:p[0]+p[2].trim(),t:p[0],o:p[1]===p[0]?'':p[1],y:+p[2],s:p[3]==='s',g:p[4].split(','),n:+p[5],by:p[6],k:p[7].split(','),p:p[8],i}});
+const G={A:['Azione','#d9573a','#1a0d12'],V:['Avventura','#6fae86','#10231a'],N:['Animazione','#f09a72','#2b120a'],C:['Commedia','#ecc25c','#2a1b04'],G:['Crimine','#a9a578','#1d1b0e'],D:['Dramma','#8fb2c6','#0f2029'],S:['Fantascienza','#5bb5b3','#07211f'],F:['Fantasy','#a99ae0','#191233'],H:['Horror','#a02637','#ffece8'],R:['Romantico','#eda5b8','#32101c'],T:['Thriller','#3f5f8c','#f0f5fb'],O:['Documentario','#cfc6b8','#201a14']};
+const ERA=[['Tutti',0,9999],['Prima del 1980',0,1979],['Anni ’80',1980,1989],['Anni ’90',1990,1999],['Anni 2000',2000,2009],['Anni 2010',2010,2019],['Dal 2020 in poi',2020,9999]];
+const LEN=['Qualunque','Breve','Media','Lunga'],VOTE=[['Qualunque',0],['Almeno 6',6],['Almeno 7',7],['Almeno 8',8]];
+
+/* ---------- stato ---------- */
+let token=DEMO_ONLY?'':load('kekkoteca-chiave','');
+let live=!!token,KEY,S;
+function boot(){
+  KEY=live?'kekkoteca-tmdb':'kekkoteca2';
+  S=Object.assign({type:0,gen:[],era:0,len:0,vote:live?1:0,prov:[],like:null,out:[],seen:[],want:[],items:{},cur:null},load(KEY,{}));
+  if(!live&&!load(KEY,0)){const o=load('kekkoteca1',null);if(o){for(const k of['out','seen','want'])S[k]=o[k]||[];for(const d of DEMO)if(S.seen.concat(S.want).includes(d.id))S.items[d.id]=slim(d)}}
+}
+const slim=d=>({id:d.id,t:d.t,y:d.y,s:d.s,g:d.g,i:d.i,poster:d.poster});
+function save(){const keep=new Set([...S.seen,...S.want,S.cur,S.like?.id]);for(const k in S.items)if(!keep.has(k))delete S.items[k];store(KEY,S)}
+const remember=d=>{S.items[d.id]=slim(d)};
+const blocked=()=>new Set([...S.out,...S.seen]);
+
+function art(d){
+  const[,f,k]=G[d.g[0]],r=n=>((d.i*37+n*53)%100)/100,L='#fff',m=(o,s)=>`<g fill="${k}" opacity="${o}">${s}</g>`,w=(o,s)=>`<g fill="${L}" opacity="${o}">${s}</g>`,x=120+r(1)*160;
+  const c=(a,b,q)=>`<circle cx="${a}" cy="${b}" r="${q}"/>`;
+  const M={
+   A:()=>w(.35,`<path d="M${x-60} 300 ${x+90}-10h70L${x+10} 300z"/>`)+m(.9,`<path d="M${x+30} 300 ${x+180}-10h26L${x+56} 300z"/><path d="M${x-150} 300 ${x}-10h12L${x-138} 300z"/>`),
+   V:()=>w(.55,c(x,90,42))+m(.25,'<path d="M-10 190 90 90l70 70 80-100 170 140v110H-10z"/>')+m(.55,'<path d="M-10 230 70 170l90 60 110-90 140 100v70H-10z"/>')+m(.95,'<path d="M-10 262q110-50 210-8t210-14v70H-10z"/>'),
+   N:()=>m(.92,c(x-60,170,70))+w(.75,`<rect x="${x+20}" y="60" width="96" height="96" transform="rotate(${r(2)*50-25} ${x+68} 108)"/>`)+m(.35,`<path d="M${x+40} 262l60-104 60 104z"/>`),
+   C:()=>m(.92,c(x,120,92))+`<path d="M${x-52} 128a52 52 0 0 0 104 0z" fill="${f}"/><g fill="${f}">${c(x-30,92,9)}${c(x+30,92,9)}</g>`,
+   G:()=>w(.45,`<path d="M${x-70} 20h150v210h-150z"/>`)+m(.95,Array.from({length:9},(_,i)=>`<path d="M0 ${14+i*28}h400v15H0z"/>`).join('')),
+   D:()=>w(.6,`<path d="M${x-85} 170a85 85 0 0 1 170 0z"/>`)+m(.92,'<path d="M0 170h400v130H0z"/>')+w(.35,`<path d="M${x-60} 188h120v8h-120zM${x-38} 208h76v7h-76zM${x-18} 227h36v6h-36z"/>`),
+   S:()=>m(.92,c(x,130,72))+`<ellipse cx="${x}" cy="130" rx="130" ry="26" fill="none" stroke="#fff" stroke-width="7" transform="rotate(-18 ${x} 130)"/><path d="M${x-69} 110A72 72 0 0 1 ${x+66} 101L${x} 130z" fill="${k}"/>`+w(.8,c(40+r(3)*50,50,4)+c(350,70+r(4)*60,5)+c(320,220,3)),
+   F:()=>w(.7,c(x,84,46))+`<circle cx="${x+19}" cy="74" r="40" fill="${f}"/>`+m(.92,'<path d="M60 300V170l22-44 22 44v40h50v-90l26-54 26 54v90h60v-30l20-40 20 40v120z"/>'),
+   H:()=>`<path d="M0 0h400v300H0z" fill="#3a0a13"/><path d="M${x} 40h64v190h-64z" fill="#ffd9c9"/><path d="M${x} 230h64l70 70H${x-90}z" fill="${f}"/><path d="M${x+26} 230v-72q8-26 16 0v72z" fill="#3a0a13"/>`,
+   R:()=>m(.85,c(x-42,130,76))+w(.7,c(x+42,130,76))+`<path d="M${x} 66.7a76 76 0 0 1 0 126.6 76 76 0 0 1 0-126.6z" fill="#c9476b"/>`,
+   T:()=>[130,100,72,46,22].map((q,i)=>`<circle cx="${x+i*5}" cy="${140-i*4}" r="${q}" fill="${i%2?f:'#0e1a2c'}"/>`).join('')+w(.95,c(x+20,124,8))
+  };
+  return `<svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 0h400v300H0z" fill="${f}"/>${(M[d.g[0]]||M.D)()}</svg>`;
+}
+
+const IMG='https://image.tmdb.org/t/p/';
+const col=d=>{const g=G[d.g[0]];return`--f:${g[1]};--k:${g[2]}`};
+const poster=(d,size='w342')=>`<div class="pc" style="${col(d)}">${d.poster?`<img src="${IMG+size+esc(d.poster)}" alt="" draggable="false"${size==='w92'?' loading="lazy"':''}>`:`<div class="art">${art(d)}<b>${esc(d.t)}</b></div>`}</div>`;
+const kind=d=>(d.s?'Serie':'Film')+(d.y?' del '+d.y:'');
+const row=(d,sub,attr='data-open')=>`<button class="row" ${attr}="${esc(d.id)}">${poster(d,'w92')}<span><b>${esc(d.t)}</b><span>${esc(sub||kind(d))}</span></span></button>`;
+const mins=n=>n>=60?Math.floor(n/60)+' h'+(n%60?' '+n%60+' min':''):n+' min';
+
+/* ---------- fonte 1: dimostrativa ---------- */
+const common=(a,b)=>a.k.filter(x=>b.k.includes(x));
+const score=(a,b)=>common(a,b).length*3+(a.g[0]===b.g[0]?2.5:0)+a.g.filter(x=>b.g.includes(x)).length+(a.by===b.by?1.5:0)-Math.abs(a.y-b.y)/30;
+const near=(d,l)=>l.filter(x=>x!==d).sort((a,b)=>score(d,b)-score(d,a));
+const size=d=>d.s?(d.n<2?1:d.n<5?2:3):(d.n<=105?1:d.n<=135?2:3);
+const demo={
+  pool(){const e=ERA[S.era];let l=DEMO.filter(d=>(!S.type||(S.type===2)===d.s)&&(!S.gen.length||d.g.some(g=>S.gen.includes(g)))&&d.y>=e[1]&&d.y<=e[2]&&(!S.len||size(d)===S.len)&&!S.seen.includes(d.id));
+    if(S.like){const q=DEMO.find(d=>d.id===S.like.id);l=near(q,l).filter(x=>score(q,x)>=4).slice(0,14)}return l},
+  async count(){return this.pool().length},
+  async wall(){return shuffle(DEMO).slice(0,11)},
+  async draw(){let p=this.pool();if(!p.length)return null;let f=p.filter(d=>!S.out.includes(d.id)),again=false;
+    if(!f.length){again=true;const ids=new Set(p.map(d=>d.id));S.out=S.out.filter(x=>!ids.has(x));f=p.length>1?p.filter(d=>d.id!==S.cur):p}
+    const c=S.items[S.cur],v=c?f.filter(d=>d.g[0]!==c.g[0]):f;if(v.length)f=v;
+    return{win:f[rnd(f.length)],others:p.length>4?p:DEMO,again}},
+  async full(id){const d=DEMO.find(x=>x.id===id);return{...d,words:d.k.map(cap),sim:near(d,DEMO.filter(x=>!S.seen.includes(x.id))).slice(0,8)}},
+  async search(q){const n=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return DEMO.filter(d=>n(d.t+' '+d.o).includes(n(q))).slice(0,7)}
+};
+
+/* ---------- fonte 2: TMDB ---------- */
+const cache=new Map();
+async function api(path,q={}){
+  const u=new URL('https://api.themoviedb.org/3'+path);u.searchParams.set('language','it-IT');
+  for(const k in q)if(q[k]!==''&&q[k]!=null)u.searchParams.set(k,q[k]);
+  const long=token.length>60,h={accept:'application/json'};if(long)h.Authorization='Bearer '+token;
+  const id=u.href;if(cache.has(id))return cache.get(id);
+  if(!long)u.searchParams.set('api_key',token);
+  for(let t=0;;t++){
+    let r;try{r=await fetch(u,{headers:h})}catch(e){throw Error('Non riesco a raggiungere TMDB. Controlla la connessione e riprova.')}
+    if(r.status===429&&t<3){await new Promise(f=>setTimeout(f,900*(t+1)));continue}
+    if(r.status===401)throw Error('TMDB non riconosce la chiave. Apri “Chiave TMDB” in fondo alla pagina e incollala di nuovo.');
+    if(!r.ok)throw Error('TMDB ha risposto con un errore ('+r.status+'). Riprova tra poco.');
+    const j=await r.json();if(cache.size>300)cache.clear();cache.set(id,j);return j}
+}
+const IDS={28:'A',12:'V',16:'N',35:'C',80:'G',18:'D',878:'S',14:'F',27:'H',10749:'R',53:'T',9648:'T',99:'O',37:'V',36:'D',10752:'D',10402:'D',10751:'V',10759:'AV',10765:'SF',10768:'D'};
+const codes=ids=>{const g=[...new Set((ids||[]).flatMap(i=>[...(IDS[i]||'')]))];if(g.length>1&&g[0]==='D')g.push(g.shift());return g.length?g:['D']};
+const conv=(r,s)=>({id:(s?'t':'m')+r.id,t:(s?r.name:r.title)||'',o:s?r.original_name:r.original_title,y:+((s?r.first_air_date:r.release_date)||'').slice(0,4)||0,s,g:codes(r.genre_ids||r.genres?.map(x=>x.id)),poster:r.poster_path,back:r.backdrop_path,v:r.vote_average,vc:r.vote_count,p:r.overview,i:r.id%100});
+const MG={A:28,V:12,N:16,C:35,G:80,D:18,S:878,F:14,H:27,R:10749,T:53,O:99},TG={A:10759,V:10759,N:16,C:35,G:80,D:18,S:10765,F:10765,O:99},TK={H:'horror',R:'romance',T:'thriller'};
+async function keyword(w){const j=await api('/search/keyword',{query:w});return(j.results.find(x=>x.name.toLowerCase()===w)||j.results[0])?.id}
+const RUN={m:[,[1,105],[106,135],[136,600]],t:[,[1,30],[31,50],[51,300]]};
+let loose=false;
+function base(s,F=S){
+  const e=ERA[F.era],q={sort_by:'popularity.desc',include_adult:false,'vote_count.gte':loose?(s?8:20):(s?60:150)},f=s?'first_air_date':'primary_release_date';
+  if(VOTE[F.vote][1])q['vote_average.gte']=VOTE[F.vote][1];
+  if(e[1])q[f+'.gte']=e[1]+'-01-01';if(e[2]<9999)q[f+'.lte']=e[2]+'-12-31';
+  if(F.len){const r=RUN[s?'t':'m'][F.len];q['with_runtime.gte']=r[0];q['with_runtime.lte']=r[1]}
+  if(F.prov.length){q.with_watch_providers=F.prov.map(p=>p.id).join('|');q.watch_region='IT'}
+  q.without_genres=(s?[10762,10763,10764,10766,10767]:[10770]).concat(F.gen.includes('O')?[]:[99]).join(',');
+  return q}
+async function queries(){ /* ricerche strette (meno di 80 titoli): accetto anche titoli meno votati, per dare più scelta */
+  loose=false;const q=await build(),t=(await Promise.all(q.map(([s,x])=>disc(s,x)))).reduce((a,j)=>a+j.total_results,0);
+  if(t>=80)return q;loose=true;const l=await build();loose=false;return l}
+async function build(F=S){
+  const out=[];
+  if(F.type!==2)out.push([false,{...base(false,F),with_genres:F.gen.map(g=>MG[g]).join('|')}]);
+  if(F.type!==1){
+    const a=F.gen.filter(g=>TG[g]),k=F.gen.filter(g=>TK[g]);
+    if(a.length||!k.length)out.push([true,{...base(true,F),with_genres:[...new Set(a.map(g=>TG[g]))].join('|')}]);
+    if(k.length){const ids=(await Promise.all(k.map(g=>keyword(TK[g])))).filter(Boolean);if(ids.length)out.push([true,{...base(true,F),with_keywords:ids.join('|')}])}
+  }return out}
+const disc=(s,q,page=1)=>api('/discover/'+(s?'tv':'movie'),{...q,page});
+const fits=d=>{const e=ERA[S.era];return(!S.type||(S.type===2)===d.s)&&(!S.gen.length||d.g.some(g=>S.gen.includes(g)))&&d.y>=e[1]&&d.y<=e[2]&&d.v>=VOTE[S.vote][1]&&d.vc>=(d.s?30:60)};
+async function alike(){
+  const id=S.like.id,s=id[0]==='t',path=(s?'/tv/':'/movie/')+id.slice(1);
+  const f=await api(path,{append_to_response:'keywords,recommendations,similar'}),src=conv(f,s),m=new Map();
+  const add=(d,p)=>{if(d.id===id||!d.poster)return;const x=m.get(d.id)||{d,p:0};x.p+=p;m.set(d.id,x)};
+  f.recommendations?.results.forEach((r,i)=>add(conv(r,s),4-i/10));f.similar?.results.forEach(r=>add(conv(r,s),.6));
+  const ks=(f.keywords?.keywords||f.keywords?.results||[]).slice(0,6),jobs=[];
+  for(const k of ks)for(const t of[false,true])if(!S.type||(S.type===2)===t)jobs.push(disc(t,{...base(t),with_keywords:k.id}).then(j=>j.results.forEach(r=>add(conv(r,t),1.6))));
+  if((f.recommendations?.total_pages||0)>1)jobs.push(api(path+'/recommendations',{page:2}).then(j=>j.results.forEach(r=>add(conv(r,s),1.8))));
+  await Promise.all(jobs);
+  const l=[...m.values()].filter(x=>fits(x.d));for(const x of l)x.p+=x.d.g.filter(g=>src.g.includes(g)).length*.9;
+  return l.sort((a,b)=>b.p-a.p).slice(0,40).map(x=>x.d)}
+const dir=d=>'/'+(d[0]==='t'?'tv':'movie')+'/'+d.slice(1);
+const WORD={'time travel':'Viaggi nel tempo','space':'Spazio','outer space':'Spazio','revenge':'Vendetta','friendship':'Amicizia','love':'Amore','dystopia':'Distopia','serial killer':'Un serial killer','murder':'Un omicidio','heist':'Un colpo','bank robbery':'Una rapina','robbery':'Una rapina','mafia':'Mafia','gangster':'Gangster','coming of age':'Crescere','family':'Famiglia','dysfunctional family':'Una famiglia difficile','father son relationship':'Padre e figlio','mother daughter relationship':'Madre e figlia','sibling relationship':'Fratelli','survival':'Sopravvivere','post-apocalyptic future':'Dopo la fine','alien':'Alieni','robot':'Robot','artificial intelligence (a.i.)':'Intelligenza artificiale','magic':'Magia','superhero':'Supereroi','vampire':'Vampiri','zombie':'Zombi','ghost':'Fantasmi','haunted house':'Una casa infestata','supernatural':'Soprannaturale','war':'Guerra','world war ii':'Seconda guerra mondiale','prison':'Prigione','escape':'Una fuga','detective':'Un detective','investigation':'Un’indagine','police':'Polizia','conspiracy':'Un complotto','spy':'Spie','secret agent':'Un agente segreto','kidnapping':'Un rapimento','road trip':'Un viaggio','high school':'Il liceo','music':'Musica','musician':'Musica','loss of loved one':'Una perdita','grief':'Lutto','loneliness':'Solitudine','memory':'Memoria','amnesia':'Amnesia','dream':'Sogni','island':'Un’isola','ocean':'Oceano','sea':'Il mare','treasure':'Un tesoro','pirate':'Pirati','dinosaur':'Dinosauri','monster':'Un mostro','sword':'Spade','samurai':'Samurai','assassin':'Un assassino','hitman':'Un sicario','betrayal':'Tradimento','obsession':'Ossessione','politics':'Politica','corruption':'Corruzione','small town':'Una cittadina','new york city':'New York','london, england':'Londra','paris, france':'Parigi','rome, italy':'Roma','los angeles, california':'Los Angeles','japan':'Giappone','italy':'Italia','based on novel or book':'Da un romanzo','based on true story':'Una storia vera','biography':'Una vita vera','drug dealer':'Droga','drugs':'Droga','hacker':'Hacker','simulation':'Una simulazione','parallel world':'Mondi paralleli','multiverse':'Multiverso','witch':'Streghe','demon':'Demoni','wedding':'Un matrimonio','christmas':'Natale','holiday':'Vacanza','desert':'Deserto','dog':'Un cane','lawyer':'Un avvocato','doctor':'Un medico','hospital':'Un ospedale','sport':'Sport','boxing':'Boxe','dragon':'Draghi','cooking':'Cucina','restaurant':'Un ristorante','anime':'Anime','rebellion':'Ribellione','parenthood':'Genitori','orphan':'Un orfano','undercover':'Sotto copertura','missing person':'Una scomparsa','secret':'Un segreto','psychological thriller':'Tensione','virus':'Un virus','pandemic':'Una pandemia'};
+/* traduzione: prima quella integrata nel browser (se c'è), poi il servizio gratuito MyMemory */
+async function translate(t){
+  const k='tr:'+t;if(cache.has(k))return cache.get(k);let out='';
+  const local=async()=>{if('Translator'in self&&await Translator.availability({sourceLanguage:'en',targetLanguage:'it'})==='available'){const x=await Translator.create({sourceLanguage:'en',targetLanguage:'it'});return x.translate(t)}return''};
+  out=await Promise.race([local().catch(()=>''),wait(1200)])||'';
+  if(!out){const parts=[];for(const f of t.match(/[^.!?]+[.!?]*\s*/g)||[t]){if(parts.length&&(parts.at(-1)+f).length<430)parts[parts.length-1]+=f;else parts.push(f.slice(0,480))}
+    const r=await Promise.all(parts.map(async p=>{const j=await(await fetch('https://api.mymemory.translated.net/get?langpair=en%7Cit&q='+encodeURIComponent(p.trim()))).json();if(+j.responseStatus!==200)throw 0;return j.responseData.translatedText}));out=r.join(' ')}
+  if(out)cache.set(k,out);return out}
+const tmdb={
+  async count(){if(S.like){const b=new Set(S.seen);return(await alike()).filter(d=>!b.has(d.id)).length}
+    const r=await Promise.all((await queries()).map(([s,q])=>disc(s,q)));return r.reduce((a,j)=>a+j.total_results,0)},
+  async wall(){const[a,b]=await Promise.all([disc(false,{...base(false)}),disc(true,{...base(true)})]);return shuffle([...a.results.map(r=>conv(r,false)),...b.results.map(r=>conv(r,true))].filter(d=>d.poster)).slice(0,13)},
+  async filler(){ /* solo scena: locandine dello stesso tipo e genere per far girare il rullo quando i risultati sono pochi */
+    const q=await build({type:S.type,gen:S.gen,era:0,len:0,vote:0,prov:[]});
+    const r=await Promise.all(q.flatMap(([s,x])=>[1,2].map(n=>disc(s,x,n).then(j=>j.results.map(y=>conv(y,s))))));return shuffle(r.flat().filter(d=>d.poster))},
+  async ok(id){const d=await this.full(id);if(!d.poster)return null; /* i simili non passano dai filtri di TMDB: verifico qui durata e piattaforme */
+    if(S.like&&S.len){const r=RUN[d.s?'t':'m'][S.len],n=d.s?d.ep:d.n;if(!n||n<r[0]||n>r[1])return null}
+    if(S.like&&S.prov.length&&!S.prov.some(p=>d.all.includes(p.id)))return null;return d},
+  async draw(again=false){
+    const b=blocked(),cur=S.items[S.cur];
+    const choose=async l=>{l=shuffle(l.filter(d=>!b.has(d.id)&&d.poster&&d.t));if(cur)l.sort((x,y)=>(x.g[0]===cur.g[0])-(y.g[0]===cur.g[0]));l.sort((x,y)=>!x.p-!y.p);for(const d of l.slice(0,S.like?40:4)){const w=await this.ok(d.id);if(w)return w}};
+    const all=[];
+    if(S.like){const l=await alike();all.push(...l);const win=await choose(l.slice(0,20))||await choose(l.slice(20));if(win)return{win,others:l,again}}
+    else{
+      const qs=await queries(),first=await Promise.all(qs.map(([s,q])=>disc(s,q)));
+      /* tutte le pagine possibili, le più note un po' favorite; dodici tentativi coprono per intero le ricerche piccole */
+      let pages=first.flatMap((j,i)=>Array.from({length:Math.min(j.total_pages,250)},(_,p)=>({i,p:p+1,w:rnd(1e6)/(1+p/30)})));
+      pages.sort((x,y)=>y.w-x.w);
+      if(pages.length>14){const seenType=[...new Set(qs.map(q=>q[0]))];if(seenType.length>1&&rnd(2))pages=[...pages.filter(p=>qs[p.i][0]),...pages.filter(p=>!qs[p.i][0])].slice(0,14)}
+      for(const{i,p}of pages.slice(0,14)){const j=await disc(qs[i][0],qs[i][1],p),l=j.results.map(r=>conv(r,qs[i][0]));all.push(...l.filter(d=>d.poster));const win=await choose(l);if(win)return{win,others:all,again}}
+    }
+    const ids=new Set(all.map(d=>d.id)),had=S.out.filter(x=>ids.has(x));if(!all.length||again||!had.length)return null;
+    S.out=S.out.filter(x=>!ids.has(x)||(x===S.cur&&had.length>1));return this.draw(true)},
+  async full(id){
+    const s=id[0]==='t',opt={append_to_response:'credits,videos,watch/providers,keywords,recommendations',include_video_language:'it,en'},f=await api(dir(id),opt),d=conv(f,s);
+    d.n=s?f.number_of_seasons:f.runtime;d.ep=f.episode_run_time?.[0]||f.last_episode_to_air?.runtime||0;d.tag=f.tagline;
+    if(!d.p){const en=await api(dir(id),{language:'en-US'});d.p=en.overview;if(d.p){const it=await Promise.race([translate(d.p),wait(5000)]).catch(()=>'');if(it){d.p=it;d.auto=true}else d.en=true}}
+    d.by=s?(f.created_by||[]).map(x=>x.name).slice(0,3).join(', '):(f.credits?.crew||[]).filter(x=>x.job==='Director').map(x=>x.name).slice(0,3).join(', ');
+    d.cast=(f.credits?.cast||[]).slice(0,10).map(c=>({n:c.name,r:c.character,f:c.profile_path}));
+    const v=(f.videos?.results||[]).filter(x=>x.site==='YouTube'),best=l=>v.find(x=>x.type==='Trailer'&&x.iso_639_1===l);d.trailer=(best('it')||best('en')||v[0])?.key;
+    const w=f['watch/providers']?.results?.IT||{},u=l=>[...new Map((l||[]).map(p=>[p.provider_id,{id:p.provider_id,n:p.provider_name,l:p.logo_path}])).values()];
+    d.flat=u([...(w.flatrate||[]),...(w.free||[]),...(w.ads||[])]);d.rent=u([...(w.rent||[]),...(w.buy||[])]);d.link=w.link;d.all=[...d.flat,...d.rent].map(p=>p.id);
+    const kw=(f.keywords?.keywords||f.keywords?.results||[]).map(k=>WORD[k.name.toLowerCase()]).filter(Boolean);
+    d.words=[...new Set(kw)].slice(0,3);if(d.words.length<2)d.words=[...new Set([...d.words,...d.g.map(g=>G[g][0])])].slice(0,3);
+    if(d.tag&&d.tag.length<70&&!d.en)d.words=[...d.words.slice(0,2),d.tag];
+    d.sim=(f.recommendations?.results||[]).filter(r=>r.poster_path).map(r=>conv(r,s)).filter(x=>!S.seen.includes(x.id)).slice(0,12);
+    return d},
+  async search(q){const j=await api('/search/multi',{query:q,include_adult:false});return j.results.filter(r=>r.media_type!=='person'&&r.poster_path).map(r=>conv(r,r.media_type==='tv')).slice(0,8)}
+};
+/* importazione da TV Time e Bingers: ogni titolo si riconosce dal codice TMDB, IMDb o TVDB, altrimenti dal nome */
+async function fromTvTime(list,step){
+  let done=0,ok=0;const miss=[],todo=list.slice(0,3000);
+  const one=async x=>{const s=!!x.s,k=s?'tv_results':'movie_results';let h;
+    if(/^\d+$/.test(x.tmdb))try{h=await api((s?'/tv/':'/movie/')+x.tmdb)}catch(e){if(!/\(404\)/.test(e.message))throw e}
+    for(const[id,src]of[[x.imdb,'imdb_id'],[x.tvdb,'tvdb_id']])if(!h&&id&&/^(tt)?\d+$/.test(id)&&(s||src==='imdb_id'))h=(await api('/find/'+id,{external_source:src}))[k]?.[0];
+    if(!h&&x.t){const t=String(x.t).replace(/\s*\((\d{4}|[A-Z]{2})\)$/,'');const j=await api('/search/'+(s?'tv':'movie'),{query:t,...(!s&&x.y?{year:x.y}:{})}),n=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');h=j.results.find(z=>[z.title,z.name,z.original_title,z.original_name].some(v=>n(v)===n(t)))}
+    if(h){const d=conv(h,s),l=x.l==='want'?'want':'seen';ok++;
+      if(!S.seen.includes(d.id)&&!(l==='want'&&S.want.includes(d.id))){S.items[d.id]=slim(d);S[l].push(d.id);if(l==='seen')S.want=S.want.filter(v=>v!==d.id)}}
+    else miss.push(x.t);step(++done,todo.length)};
+  const q=[...todo];await Promise.all(Array.from({length:6},async()=>{while(q.length)await one(q.shift())}));
+  return{ok,miss}}
+const src=()=>live?tmdb:demo;
+
+/* ---------- home ---------- */
+let busy=false,spin=null,cntId=0,onStage=null;
+const say=h=>{$('say').innerHTML=h};
+function lay(list){$('track').innerHTML=list.map(d=>poster(d)).join('')}
+const at=i=>{const w=$('track').firstElementChild?.offsetWidth||0;return-(i*(w+16)+w/2)};
+let rest=0;const place=i=>{rest=i;$('track').style.transform=`translateX(${at(i)}px)`};
+const fields=()=>[['gen','Genere',!S.gen.length?'Tutti':S.gen.length<3?S.gen.map(g=>G[g][0]).join(', '):S.gen.length+' scelti',S.gen.length],['era','Anni',ERA[S.era][0],S.era],
+  ...(live?[['prov','Piattaforme',!S.prov.length?'Tutte':S.prov.length<2?S.prov[0].n:S.prov.length+' scelte',S.prov.length],['more','Durata e voto',[S.len?LEN[S.len]:'',S.vote?'da '+VOTE[S.vote][1]+' in su':''].filter(Boolean).join(', ')||'Qualunque',S.len||S.vote!==1]]:[['more','Durata',LEN[S.len],S.len]])];
+function paint(){
+  for(const b of $('seg').children)b.setAttribute('aria-pressed',+b.dataset.t===S.type);
+  $('flds').innerHTML=fields().map(([k,l,v,on])=>`<button class="fld${on?' set':''}" data-f="${k}"><small>${l}</small><b>${esc(v)}</b></button>`).join('');
+  $('b-like').textContent=S.like?`Simile a ${S.like.t} (cambia)`:'Parti da un titolo che ti è piaciuto';
+  $('reset').hidden=!(S.type||S.gen.length||S.era||S.len||S.prov.length||S.like||S.vote!==(live?1:0));
+  $('nList').textContent=S.want.length||'';
+  $('foot').innerHTML=live?`<img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB" onerror="this.remove()">Questo prodotto usa l’API di TMDB ma non è approvato né certificato da TMDB. Piattaforme: JustWatch. <button class="x" data-key>Chiave TMDB</button>`:`Versione di prova con ${DEMO.length} titoli.${DEMO_ONLY?'':' <button class="x" data-key>Collega TMDB</button>'}`;
+}
+async function count(){const me=++cntId;try{const n=await src().count();if(me!==cntId||busy)return;
+  say(n?'&nbsp;':'Nessun titolo con questi filtri: prova ad allargarne uno.')}catch(e){if(me===cntId)say(esc(e.message))}}
+function changed(){save();paint();count()}
+function reset(){Object.assign(S,{type:0,gen:[],era:0,len:0,vote:live?1:0,prov:[],like:null});changed()}
+const ready=u=>new Promise(r=>{const i=new Image;i.onload=i.onerror=r;i.src=u});
+const wait=t=>new Promise(r=>setTimeout(r,t));
+async function draw(){
+  if(spin){spin.finish();return}if(busy)return;
+  busy=true;cntId++;$('go').disabled=true;$('go').textContent='Cerco…';$('strip').classList.remove('lit');$('home').scrollIntoView({behavior:calm()?'auto':'smooth'});
+  try{
+    const r=await src().draw();
+    if(!r){say('Nessun titolo con questi filtri: prova ad allargarne uno.');return}
+    const w=r.win;let o=[...new Map(r.others.filter(d=>d.id!==w.id).map(d=>[d.id,d])).values()];
+    if(live&&o.length<14)try{const has=new Set([w.id,...o.map(d=>d.id)]);o=[...o,...(await tmdb.filler()).filter(d=>!has.has(d.id)).slice(0,24)]}catch(e){}
+    const list=[];while(o.length&&list.length<33)list.push(...shuffle(o));list.length=Math.min(list.length,33)||0;while(list.length<33)list.push(w);const k=29;list[k]=w;
+    if(live)await Promise.race([Promise.all([ready(IMG+'w342'+w.poster),w.back?ready(IMG+'w1280'+w.back):0,...list.slice(0,8).map(d=>ready(IMG+'w342'+d.poster))]),wait(2500)]);
+    say(r.again?'Li avevi già pescati tutti: si ricomincia il giro.':'&nbsp;');
+    lay(list);place(k);$('go').disabled=false;$('go').textContent='Ferma';
+    if(!calm()){spin=$('track').animate([{transform:`translateX(${at(3)}px)`},{transform:`translateX(${at(k)}px)`}],{duration:3300,easing:'cubic-bezier(.1,.72,.1,1)'});await spin.finished;spin=null}
+    $('strip').classList.add('lit');S.cur=w.id;remember(w);if(!S.out.includes(w.id))S.out.push(w.id);save();onStage=w;
+    await wait(calm()?0:650);present(w,true);
+    say(`<button data-re>Riapri ${esc(w.t)}</button>`);
+  }catch(e){say(esc(e.message||'Qualcosa non ha funzionato. Riprova.'))}
+  finally{busy=false;spin=null;$('go').disabled=false;$('go').textContent=S.cur?'Pescane un altro':'Pesca';paint()}
+}
+
+/* ---------- scheda ---------- */
+let cue=0,shown=null;
+function present(d,tease){
+  shown=d;const C=$('card'),T=$('tease'),end=new Date(Date.now()+(d.n||0)*6e4),hh=end.getHours()+':'+String(end.getMinutes()).padStart(2,'0');
+  $('hero').style.cssText=col(d);
+  $('hero').innerHTML=`<div class="pic">${d.back?`<img src="${IMG}w1280${esc(d.back)}" alt="">`:art(d)}</div><div class="tx"><h2 id="ct">${esc(d.t)}</h2><div class="facts">${d.y?`<span><b>${d.y}</b>${d.s?'serie':'film'}</span>`:''}${d.n?`<span><b>${d.s?d.n:mins(d.n)}</b>${d.s?(d.n===1?'stagione':'stagioni'):'durata'}</span>`:''}${d.v?`<span><b>${d.v.toFixed(1).replace('.',',')}</b>voto su TMDB</span>`:''}${d.n&&!d.s?`<span><b>${hh}</b>finisci, se inizi ora</span>`:''}</div></div>`;
+  info();C.classList.remove('go1');if(!C.open)C.showModal();$('roll').scrollTop=0;$('info').scrollTop=0;clearTimeout(cue);T.hidden=true;
+  const reveal=()=>{clearTimeout(cue);T.hidden=true;void C.offsetWidth;C.classList.add('go1')};
+  if(!tease||calm()){reveal();return}
+  const w=[(d.s?'Una serie':'Un film')+(d.y?' del '+d.y:''),...d.words];let t=250;
+  T.innerHTML=w.map(x=>{const n=x.length>22?1300:760,h=`<b class="${x.length>16?'s':''}" style="--d:${n+80}ms;animation-delay:${t}ms">${esc(x)}</b>`;t+=n;return h}).join('');
+  T.hidden=false;T.onclick=reveal;cue=setTimeout(reveal,t+60);
+}
+function info(){
+  const d=shown,q=encodeURIComponent(d.t),p=d.p||'',m=p.match(/^.{30,170}?[.!?…](?=\s|$)/),a=m?m[0]:p.length<190?p:'',b=a?p.slice(a.length).trim():p;
+  const pv=(l,t)=>`<div><h3 style="margin-bottom:14px">${t}</h3><div class="prov">${l.slice(0,8).map(x=>`<span><img src="${IMG}w92${esc(x.l)}" alt="">${esc(x.n)}</span>`).join('')}</div></div>`;
+  $('info').innerHTML=`${a?`<p class="plot">${esc(a)}</p>`:''}${b?`<p>${esc(b)}</p>`:''}${p?'':'<p class="note">TMDB non ha ancora una trama per questo titolo.</p>'}${d.auto?'<p class="note">Trama tradotta automaticamente dall’inglese.</p>':''}${d.en?'<p class="note">La trama in italiano non c’è ancora: questa è in inglese.</p>':''}
+  <div class="two"><button id="want" aria-pressed="${S.want.includes(d.id)}">${S.want.includes(d.id)?'In lista':'Lo voglio vedere'}</button><button id="seen" aria-pressed="${S.seen.includes(d.id)}">${S.seen.includes(d.id)?'Visto':'L’ho già visto'}</button>
+  <a target="_blank" rel="noopener" href="${d.trailer?'https://www.youtube.com/watch?v='+encodeURIComponent(d.trailer):'https://www.youtube.com/results?search_query='+encodeURIComponent(d.t+' '+d.y+' trailer ita')}">${d.trailer?'Guarda il trailer':'Cerca il trailer'}</a><a target="_blank" rel="noopener" href="https://www.justwatch.com/it/cerca?q=${q}">${live?'Apri su JustWatch':'Dove si vede'}</a></div>
+  ${live?(d.flat.length?pv(d.flat,'Dove vederlo'):d.rent.length?pv(d.rent,'A noleggio o in vendita'):'<p class="note">Al momento non risulta su nessuna piattaforma in Italia.</p>'):''}
+  <p class="meta">${esc(d.g.map((g,i)=>i?G[g][0].toLowerCase():G[g][0]).join(', '))}${d.by?`<br>Di ${esc(d.by)}`:''}${d.o&&d.o!==d.t?`<br>Titolo originale: ${esc(d.o)}`:''}</p>
+  ${d.cast?.length?`<div><h3>Con</h3><div class="side" tabindex="0">${d.cast.map(c=>`<div class="who">${c.f?`<img loading="lazy" src="${IMG}w185${esc(c.f)}" alt="">`:'<i></i>'}<b>${esc(c.n)}</b><span>${esc(c.r)}</span></div>`).join('')}</div></div>`:''}
+  ${d.sim.length?`<div><h3>Simili a questo</h3><div class="side">${d.sim.map(x=>`<button data-open="${esc(x.id)}" aria-label="${esc(x.t)}">${poster(x,'w342')}</button>`).join('')}</div></div>`:''}`;
+}
+async function openId(id){try{const d=await src().full(id);remember(d);if(!S.out.includes(id))S.out.push(id);S.cur=id;save();if($('dlg').open)$('dlg').close();present(d,false)}catch(e){if($('dlg').open)$('dlg').close();if($('card').open)$('card').close();say(esc(e.message))}}
+function toggle(k){const id=shown.id,a=S[k],i=a.indexOf(id);if(i<0){a.push(id);remember(shown)}else a.splice(i,1);if(k==='seen'&&i<0)S.want=S.want.filter(x=>x!==id);save();const y=$('info').scrollTop;info();$('info').scrollTop=y;paint();$(k).focus({preventScroll:true})}
+
+/* ---------- pannelli ---------- */
+const dlg=$('dlg');let mode='',tab='want',allProv=null,more=false;
+const pick=(l,cur,k)=>`<div class="opts">${l.map((x,i)=>`<button data-k="${k}" data-v="${i}" aria-pressed="${i===cur}">${x}</button>`).join('')}</div>`;
+function open(m){mode=m;body();if(!dlg.open)dlg.showModal();if(m==='like')$('q').focus()}
+const T={gen:'Che genere?',era:'Di che anni?',prov:'Dove lo guardi?',more:'Durata',like:'Parti da un titolo',list:'La mia lista',key:'Collega TMDB'};
+async function body(){
+  $('dt').textContent=mode==='more'&&live?'Durata e voto':T[mode];const D=$('db');
+  if(mode==='gen')D.innerHTML=`<div class="opts">${Object.keys(G).filter(g=>live||g!=='O').map(g=>`<button data-g="${g}" aria-pressed="${S.gen.includes(g)}">${G[g][0]}</button>`).join('')}</div><p class="note">Puoi sceglierne più di uno. Se non ne scegli, valgono tutti.</p>`;
+  if(mode==='era')D.innerHTML=pick(ERA.map(e=>e[0]),S.era,'era');
+  if(mode==='more')D.innerHTML=(live?'<h3>Durata</h3>':'')+pick(LEN,S.len,'len')+`<p class="note">${live?'Breve: film fino a 1 h 45 o episodi fino a mezz’ora. Media: film fino a 2 h 15 o episodi fino a 50 minuti. Lunga: tutto il resto.':'Breve: film fino a 1 h 45 o serie di una stagione. Media: film fino a 2 h 15 o serie da 2 a 4 stagioni. Lunga: tutto il resto.'}</p>`+(live?'<h3>Voto medio su TMDB</h3>'+pick(VOTE.map(v=>v[0]),S.vote,'vote'):'');
+  if(mode==='like'){D.innerHTML=`<input class="inp" id="q" type="search" autocomplete="off" aria-label="Cerca un titolo" placeholder="Un film o una serie che ti è piaciuta">${S.like?`<button class="x" data-nolike style="justify-self:start">Togli ${esc(S.like.t)}</button>`:''}<div id="res"><p class="note">Pescherò solo tra i titoli che gli somigliano di più.</p></div>`}
+  if(mode==='list')D.innerHTML=`<div class="opts"><button data-tab="want" aria-pressed="${tab==='want'}">Da vedere (${S.want.length})</button><button data-tab="seen" aria-pressed="${tab==='seen'}">Visti (${S.seen.length})</button></div><div>${S[tab].filter(x=>S.items[x]).map(x=>`<div class="item">${row(S.items[x])}<button class="x" data-del="${esc(x)}">Togli</button></div>`).reverse().join('')||`<p class="note">${tab==='want'?'Ancora vuota. Quando un titolo ti convince, tocca “Lo voglio vedere”.':'Qui finiscono i titoli segnati come visti. Non verranno più pescati.'}</p>`}</div>${live?'<div class="opts"><button data-exp>Salva una copia</button><button data-imp>Carica una copia</button></div><p class="note">Serve per portare le liste su un altro dispositivo. Da qui carichi anche il file con i titoli di TV Time e Bingers.</p><input type="file" id="file" accept=".json" hidden>':''}`;
+  if(mode==='key')D.innerHTML=`<ol><li>Apri <a target="_blank" rel="noopener" href="https://www.themoviedb.org/settings/api">la pagina API di TMDB</a> con il tuo account.</li><li>Copia il “Token di accesso in lettura API” (quello lungo).</li><li>Incollalo qui sotto.</li></ol><input class="inp" id="k" type="password" autocomplete="off" aria-label="Chiave TMDB" placeholder="Incolla qui la chiave"><button class="go" data-savekey>Collega</button><p class="note" id="kmsg">La chiave resta solo in questo browser.</p>${live?'<button class="x" data-nokey style="justify-self:start">Scollega e torna alla prova</button>':''}`;
+  if(mode==='prov'){
+    if(!allProv){D.innerHTML='<p class="note">Carico le piattaforme disponibili in Italia…</p>';
+      try{const[a,b]=await Promise.all(['movie','tv'].map(t=>api('/watch/providers/'+t,{watch_region:'IT'}))),m=new Map();for(const p of[...a.results,...b.results])if(!m.has(p.provider_id))m.set(p.provider_id,{id:p.provider_id,n:p.provider_name,l:p.logo_path,o:p.display_priorities?.IT??p.display_priority??999});allProv=[...m.values()].sort((x,y)=>x.o-y.o)}
+      catch(e){D.innerHTML=`<p>${esc(e.message)}</p>`;return}if(mode!=='prov')return}
+    const l=more?allProv:allProv.filter((p,i)=>i<18||S.prov.some(x=>x.id===p.id));
+    D.innerHTML=`<div class="opts">${l.map(p=>`<button data-p="${p.id}" aria-pressed="${S.prov.some(x=>x.id===p.id)}"><img src="${IMG}w92${esc(p.l)}" alt="">${esc(p.n)}</button>`).join('')}</div>${more||allProv.length<=18?'':`<button class="x" data-more style="justify-self:start">Mostra tutte (${allProv.length})</button>`}<p class="note">Segna quelle a cui sei abbonato. Se non ne scegli, valgono tutte. Dati di JustWatch.</p>`}
+}
+let typing=0;
+$('db').addEventListener('input',e=>{if(e.target.id!=='q')return;clearTimeout(typing);const q=e.target.value.trim(),me=typing=setTimeout(async()=>{if(!$('res'))return;if(q.length<2){$('res').innerHTML='';return}
+  let h;try{const l=await src().search(q);found=l;h=l.map(d=>row(d,'','data-like')).join('')||'<p class="note">Nessun titolo trovato. Prova con un altro nome.</p>'}catch(x){h=`<p>${esc(x.message)}</p>`}if(me===typing&&$('res'))$('res').innerHTML=h},live?300:0)});
+let found=[];
+$('db').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='k')$('db').querySelector('[data-savekey]').click()});
+$('db').addEventListener('change',async e=>{if(e.target.id!=='file')return;try{const j=JSON.parse(await e.target.files[0].text());
+  if(Array.isArray(j.tvtime)){const D=$('db');D.innerHTML='<p id="imp" role="status">Cerco i titoli su TMDB…</p>';mode='import';$('dt').textContent='Importo i tuoi titoli';
+    try{const x=await fromTvTime(j.tvtime,(a,b)=>{const p=$('imp');if(p)p.textContent=`Riconosciuti ${a} titoli su ${b}…`});changed();
+      if(mode==='import')D.innerHTML=`<p>Fatto: ${S.seen.length} titoli visti e ${S.want.length} da vedere in lista. I visti non verranno più pescati.</p>${x.miss.length?`<p class="note">Non trovati (${x.miss.length}): ${esc(x.miss.join(', '))}.</p>`:''}<button class="go" data-tab="seen">Vedi la lista</button>`}
+    catch(z){changed();if(mode==='import')D.innerHTML=`<p>${esc(z.message)}</p><p class="note">I titoli già riconosciuti sono salvi. Ricarica lo stesso file per completare.</p>`}return}
+  if(!Array.isArray(j.want)||!Array.isArray(j.seen)||!j.items)throw 0;
+  const okId=x=>/^[mt]\d+$/.test(x);for(const x of[...j.want,...j.seen])if(okId(x)&&j.items[x]&&Array.isArray(j.items[x].g)&&j.items[x].g.every(g=>G[g])&&j.items[x].g.length)S.items[x]=j.items[x];
+  for(const k of['want','seen'])S[k]=[...new Set([...S[k],...j[k].filter(x=>S.items[x])])];S.want=S.want.filter(x=>!S.seen.includes(x));changed();body()}catch(x){$('db').insertAdjacentHTML('beforeend','<p>Questo file non è una copia di Kekkoteca.</p>')}});
+$('db').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;
+  if(s.k){S[s.k]=+s.v;changed();if(mode==='more'&&live)body();else dlg.close()}
+  else if(s.g){S.gen=S.gen.includes(s.g)?S.gen.filter(x=>x!==s.g):[...S.gen,s.g];b.setAttribute('aria-pressed',S.gen.includes(s.g));changed()}
+  else if(s.p){const p=allProv.find(x=>x.id===+s.p),h=S.prov.some(x=>x.id===p.id);S.prov=h?S.prov.filter(x=>x.id!==p.id):[...S.prov,{id:p.id,n:p.n}];b.setAttribute('aria-pressed',!h);changed()}
+  else if('more'in s){more=true;body()}
+  else if(s.like){const d=found.find(x=>x.id===s.like);S.like=slim(d);changed();dlg.close()}
+  else if('nolike'in s){S.like=null;changed();dlg.close()}
+  else if(s.tab){tab=s.tab;mode='list';body()}
+  else if(s.del){S[tab]=S[tab].filter(x=>x!==s.del);changed();body()}
+  else if(s.open&&!busy)openId(s.open);
+  else if('exp'in s){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({want:S.want,seen:S.seen,items:S.items})],{type:'application/json'}));a.download='kekkoteca-liste.json';a.click()}
+  else if('imp'in s)$('file').click();
+  else if('savekey'in s){const v=$('k').value.trim(),old=token;if(!v)return;b.disabled=true;$('kmsg').textContent='Controllo la chiave…';token=v;cache.clear();
+    try{await api('/configuration');store('kekkoteca-chiave',v);live=true;boot();dlg.close();start()}catch(x){token=old;b.disabled=false;$('kmsg').textContent=/riconosce/.test(x.message)?'TMDB non riconosce questa chiave. Controlla di averla copiata tutta.':x.message}}
+  else if('nokey'in s){try{localStorage.removeItem('kekkoteca-chiave')}catch(x){}token='';live=false;boot();dlg.close();start()}
+});
+$('seg').onclick=e=>{const b=e.target.closest('button');if(b){S.type=+b.dataset.t;changed()}};
+$('flds').onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.f)};
+$('foot').onclick=e=>{if(e.target.closest('[data-key]'))open('key')};
+$('b-like').onclick=()=>open('like');$('openList').onclick=()=>open('list');$('dx').onclick=()=>dlg.close();dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+$('reset').onclick=reset;$('go').onclick=draw;$('again').onclick=()=>{$('card').close();draw()};
+$('cx').onclick=()=>$('card').close();$('card').addEventListener('close',()=>clearTimeout(cue));
+$('frame').onclick=()=>{if(!busy&&onStage)openId(onStage.id)};
+$('say').onclick=e=>{if(e.target.closest('[data-re]')&&onStage)present(onStage,false)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='want'||b.id==='seen')toggle(b.id);else if(b.dataset.open)openId(b.dataset.open)};
+const ro=new ResizeObserver(()=>{if(!spin)place(rest)});ro.observe($('strip'));
+async function start(){paint();onStage=null;$('strip').classList.remove('lit');$('go').textContent='Pesca';count();
+  try{const w=await src().wall();if(busy||!w.length)return;const m=w.length>>1;lay(w);place(m);onStage=w[m]}catch(e){say(esc(e.message))}}
+boot();start();
+}
+</script>
+</body>
+</html>
